@@ -1,0 +1,24 @@
+{
+  "enterprise_architectures": {
+    "subject": "Enterprise Architectures",
+    "professor_type": "PhD Professor in Enterprise Architecture",
+    "doc_type": "slides",
+    "folder_path": "C:\\Academic_Courses\\Enterprise Architecture",
+    "target": {
+      "database_id": "your_notion_notes_database_id_here",
+      "course_name": "Enterprise Architectures",
+      "database_title": "Notes"
+    }
+  },
+  "machine_learning": {
+    "subject": "Machine Learning",
+    "professor_type": "PhD Professor in Machine Learning & Statistical Computing",
+    "doc_type": "slides",
+    "folder_path": "C:\\Academic_Courses\\Machine Learning",
+    "target": {
+      "database_id": "your_notion_notes_database_id_here",
+      "course_name": "Machine Learning",
+      "database_title": "Notes"
+    }
+  }
+}

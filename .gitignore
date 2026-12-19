@@ -1,0 +1,48 @@
+# Ignora password e configurazioni locali
+.env
+gemini_usage.json
+sync_state.json*
+*.bak
+course_profiles.json
+data/
+staging/
+certs/
+*.crt
+*.key
+
+# Ambiente Python e Cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+*.lock
+
+# Editor & OS Artifacts
+*.tmp
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Skills e Agent Workspace
+.agents/
+
+# Agent Internal Context & Local Utility Scripts
+CONTEXT.md
+DESIGN.md
+PRODUCT.md
+project.md
+scripts/*
+!scripts/generate_certificates.py
+!scripts/setup_local_domain.sh
+!scripts/setup_local_domain.ps1
+scratch/
+
