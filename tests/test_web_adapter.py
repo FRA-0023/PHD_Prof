@@ -249,7 +249,8 @@ async def test_web_adapter_start_batch_with_generation_mode(mock_dependencies):
 def test_pdf_to_notion_syntax_valid():
     """Verify that root entrypoint pdf_to_notion.py compiles without syntax errors."""
     import py_compile
-    compiled_path = py_compile.compile("pdf_to_notion.py", doraise=True)
+    entrypoint = Path(__file__).resolve().parent.parent / "pdf_to_notion.py"
+    compiled_path = py_compile.compile(str(entrypoint), doraise=True)
     assert compiled_path is not None
 
 
