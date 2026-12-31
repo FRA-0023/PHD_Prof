@@ -70,6 +70,37 @@ def test_process_document_rollback_orphaned():
     assert res.success is True
     assert res.page_id == "new_page_id"
 
+
+def test_process_document_rollback_survives_archive_error():
+    state_repo = MagicMock(spec=IStateRepository)
+    state_repo.get_entry.return_value = SyncEntry(file_hash="hash_1", status=SyncStatus.SYNCING, page_id="deleted_page")
+
+    notion_client = MagicMock(spec=INotionClient)
+    notion_client.archive_page.side_effect = RuntimeError("404 object_not_found")
+    notion_client.create_page.return_value = "recovered_page_id"
+
+    staging_storage = MagicMock(spec=IStagingStorage)
+    staging_storage.exists.return_value = True
+    staging_storage.read.return_value = "# Recovered Note"
+
+    usecase = ProcessDocumentUseCase(
+        readers={},
+        llm_client=MagicMock(spec=ILlmClient),
+        notion_client=notion_client,
+        state_repo=state_repo,
+        staging_storage=staging_storage,
+    )
+
+    doc = Document(path=Path("sample.pdf"), file_hash="hash_1", doc_type=DocumentType.SLIDES)
+    target = NotionTarget(database_id="db1", course_name="Math", database_title="Notes")
+
+    res = usecase.execute(doc, target, "prompt")
+
+    notion_client.archive_page.assert_called_once_with("deleted_page")
+    state_repo.remove_entry.assert_called_once_with("hash_1")
+    assert res.success is True
+    assert res.page_id == "recovered_page_id"
+
 def test_process_document_full_flow():
     state_repo = MagicMock(spec=IStateRepository)
     state_repo.get_entry.return_value = None

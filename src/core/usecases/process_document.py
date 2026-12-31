@@ -443,8 +443,12 @@ class ProcessDocumentUseCase:
         # 2. Self-Healing Rollback
         if entry and entry.status == SyncStatus.SYNCING:
             if entry.page_id:
-                print(f"    [Rollback] Rilevato caricamento incompleto. Archiviazione pagina orfana ({entry.page_id})...")
-                self.notion_client.archive_page(entry.page_id)
+                try:
+                    print(f"    [Rollback] Rilevato caricamento incompleto. Archiviazione pagina orfana ({entry.page_id})...")
+                    self.notion_client.archive_page(entry.page_id)
+                except Exception as exc:
+                    # Remote pages may already be deleted or archived manually; log and clear local lock so re-sync can proceed.
+                    print(f"    [Rollback] Warning: impossibile archiviare la pagina orfana ({entry.page_id}): {exc}")
             self.state_repo.remove_entry(file_hash)
 
         if force and entry and entry.page_id:
