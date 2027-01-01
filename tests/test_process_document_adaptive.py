@@ -438,14 +438,29 @@ def test_s3_image_adapter_verify_url(monkeypatch):
     ok_resp = MagicMock()
     ok_resp.status_code = 200
     ok_resp.headers = {"Content-Type": "image/png"}
-    monkeypatch.setattr("requests.head", lambda *a, **kw: ok_resp)
+    ok_resp.__enter__.return_value = ok_resp
+    monkeypatch.setattr(adapter._session, "head", lambda *a, **kw: ok_resp)
     assert adapter.verify_url("https://cdn.example.com/a.png", retries=1) is True
+    ok_resp.__exit__.assert_called_once()
 
     bad_resp = MagicMock()
     bad_resp.status_code = 404
     bad_resp.headers = {"Content-Type": "text/plain"}
-    monkeypatch.setattr("requests.head", lambda *a, **kw: bad_resp)
+    bad_resp.__enter__.return_value = bad_resp
+    monkeypatch.setattr(adapter._session, "head", lambda *a, **kw: bad_resp)
     assert adapter.verify_url("https://cdn.example.com/missing.png", retries=1) is False
+
+    resp_405 = MagicMock()
+    resp_405.status_code = 405
+    resp_405.__enter__.return_value = resp_405
+    get_resp = MagicMock()
+    get_resp.status_code = 200
+    get_resp.headers = {"Content-Type": "image/jpeg"}
+    get_resp.__enter__.return_value = get_resp
+    monkeypatch.setattr(adapter._session, "head", lambda *a, **kw: resp_405)
+    monkeypatch.setattr(adapter._session, "get", lambda *a, **kw: get_resp)
+    assert adapter.verify_url("https://cdn.example.com/fallback.jpg", retries=1) is True
+    get_resp.__exit__.assert_called_once()
 
 
 def test_notion_api_adapter_recovers_broken_image_block(monkeypatch):

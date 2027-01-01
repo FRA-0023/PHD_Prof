@@ -78,6 +78,18 @@ class TelemetryStreamer:
         with self._lock:
             return list(self._history)
 
+    @staticmethod
+    def _enqueue_bounded(q: asyncio.Queue, payload: Dict[str, Any]) -> None:
+        if q.full():
+            try:
+                q.get_nowait()
+            except asyncio.QueueEmpty:
+                pass
+        try:
+            q.put_nowait(payload)
+        except asyncio.QueueFull:
+            pass
+
     def broadcast(self, event_type: str, data: Dict[str, Any]) -> None:
         timestamp = datetime.datetime.now().strftime("%H:%M:%S")
         payload = {
@@ -92,12 +104,12 @@ class TelemetryStreamer:
 
         for q in subs:
             if self._loop and self._loop.is_running():
-                self._loop.call_soon_threadsafe(q.put_nowait, payload)
-            else:
                 try:
-                    q.put_nowait(payload)
-                except Exception:
+                    self._loop.call_soon_threadsafe(self._enqueue_bounded, q, payload)
+                except RuntimeError:
                     pass
+            else:
+                self._enqueue_bounded(q, payload)
 
     def log(self, message: str, level: str = "info", source: str = "sys") -> None:
         """Helper to broadcast formatted console/system log lines."""
@@ -135,7 +147,7 @@ class TelemetryStreamer:
 
     async def subscribe(self) -> AsyncGenerator[Dict[str, Any], None]:
         """Async generator yielding events for a specific subscriber queue."""
-        q: asyncio.Queue = asyncio.Queue()
+        q: asyncio.Queue = asyncio.Queue(maxsize=500)
         with self._lock:
             self._subscribers.append(q)
 

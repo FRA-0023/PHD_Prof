@@ -468,5 +468,34 @@ async def test_get_profiles_fault_isolation_with_permission_error(mock_dependenc
         assert restricted_res["files_count"] == 0
 
 
+def test_telemetry_streamer_bounds_queue_and_survives_closed_loop():
+    import asyncio
+
+    from src.adapters.inbound.web.telemetry_streamer import TelemetryStreamer
+
+    streamer = TelemetryStreamer()
+    q: asyncio.Queue = asyncio.Queue(maxsize=2)
+    streamer._subscribers.append(q)
+
+    # Closed or failing event loop must not raise during broadcast
+    closed_loop = MagicMock()
+    closed_loop.is_running.return_value = True
+    closed_loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
+    streamer.set_loop(closed_loop)
+    streamer.broadcast("log", {"message": "after shutdown"})
+
+    # Direct enqueue drops oldest when full instead of raising QueueFull
+    streamer.set_loop(None)  # type: ignore[arg-type]
+    streamer.broadcast("log", {"message": "m1"})
+    streamer.broadcast("log", {"message": "m2"})
+    streamer.broadcast("log", {"message": "m3"})
+
+    assert q.qsize() == 2
+    first = q.get_nowait()
+    second = q.get_nowait()
+    assert first["data"]["message"] == "m2"
+    assert second["data"]["message"] == "m3"
+
+
 
 
