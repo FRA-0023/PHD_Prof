@@ -30,6 +30,7 @@ class S3ImageAdapter(IImageHostClient):
             region_name='auto',
             config=Config(s3={'addressing_style': 'path'})
         )
+        self._session = requests.Session()
 
     def upload_image(self, file_path: Path, object_name: str) -> str:
         """
@@ -77,12 +78,16 @@ class S3ImageAdapter(IImageHostClient):
 
         for attempt in range(retries):
             try:
-                r = requests.head(url, timeout=8, allow_redirects=True)
-                if r.status_code == 405:
-                    r = requests.get(url, timeout=8, stream=True, allow_redirects=True)
-                content_type = (r.headers.get("Content-Type") or "").lower()
-                if r.status_code == 200 and content_type.startswith("image/"):
-                    return True
+                with self._session.head(url, timeout=8, allow_redirects=True) as r:
+                    if r.status_code == 405:
+                        with self._session.get(url, timeout=8, stream=True, allow_redirects=True) as r_get:
+                            content_type = (r_get.headers.get("Content-Type") or "").lower()
+                            if r_get.status_code == 200 and content_type.startswith("image/"):
+                                return True
+                    else:
+                        content_type = (r.headers.get("Content-Type") or "").lower()
+                        if r.status_code == 200 and content_type.startswith("image/"):
+                            return True
             except requests.RequestException:
                 pass
 

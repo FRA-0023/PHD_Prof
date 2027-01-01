@@ -113,3 +113,32 @@ def test_repo_skips_invalid_entries_cleanly(repo_file, sample_profile):
     assert any(p.subject == "Statistical Modelling" for p in profiles)
     assert repo.get_profile("Statistical Modelling") is not None
 
+
+def test_repo_concurrent_saves_are_thread_safe(repo_file):
+    import threading
+
+    repo = JsonCourseProfileRepository(file_path=repo_file)
+    errors = []
+
+    def worker(idx: int) -> None:
+        try:
+            profile = CourseProfile(
+                subject=f"Course {idx}",
+                professor_type="PhD",
+                doc_type=DocumentType.SLIDES,
+                folder_path=Path(f"/tmp/course_{idx}"),
+                target=NotionTarget(database_id=f"db_{idx}", course_name=f"Course {idx}", database_title="Notes"),
+            )
+            repo.save_profile(profile)
+        except Exception as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert errors == []
+    assert len(repo.list_profiles()) == 12
+

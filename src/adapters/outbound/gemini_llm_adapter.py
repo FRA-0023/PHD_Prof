@@ -158,7 +158,7 @@ class GeminiLlmAdapter(ILlmClient):
                     )
                     if is_client_error:
                         raise RuntimeError(
-                            f"Errore client API Gemini ({exc}). La richiesta non è valida o non supportata dal modello."
+                            f"Errore client API Gemini ({redact(exc_str)}). La richiesta non è valida o non supportata dal modello."
                         )
 
                     # 5. Only transient network or 5xx server errors get retried
@@ -167,7 +167,7 @@ class GeminiLlmAdapter(ILlmClient):
 
                     delay = base_delay * (2 ** attempt)
                     print(
-                        f"    [ATTENZIONE] Rete/Server Google instabile ({exc}). "
+                        f"    [ATTENZIONE] Rete/Server Google instabile ({redact(exc_str)}). "
                         f"Ritento tra {delay}s... ({attempt + 1}/{max_retries})"
                     )
                     time.sleep(delay)

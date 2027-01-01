@@ -188,3 +188,36 @@ def test_gemini_llm_adapter_empty_list_payload_raises(mock_state_repo, mock_gena
         adapter.generate_notes(prompt="System prompt", content_payload=[])
 
 
+def test_gemini_llm_adapter_redacts_secrets_in_client_errors_and_retry_logs(
+    mock_state_repo, mock_genai_client, monkeypatch, capsys
+):
+    secret = "AIzaSySecretKey1234567890"
+    mock_genai_client.models.generate_content_stream.side_effect = Exception(
+        f"403 PERMISSION_DENIED for key {secret}"
+    )
+
+    adapter = GeminiLlmAdapter(
+        api_key="fake",
+        state_repo=mock_state_repo,
+        model="gemini-1.5-flash",
+    )
+    adapter.client = mock_genai_client
+
+    with pytest.raises(RuntimeError) as exc_info:
+        adapter.generate_notes(prompt="prompt", content_payload="payload")
+    assert secret not in str(exc_info.value)
+    assert "[REDACTED]" in str(exc_info.value)
+
+    chunk = MagicMock()
+    chunk.text = "Recovered"
+    mock_genai_client.models.generate_content_stream.side_effect = [
+        Exception("503 Service Unavailable with Bearer secret_token_value_12345"),
+        [chunk],
+    ]
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    assert adapter.generate_notes(prompt="prompt", content_payload="payload") == "Recovered"
+    captured = capsys.readouterr().out
+    assert "secret_token_value_12345" not in captured
+    assert "[REDACTED]" in captured
+
+

@@ -361,3 +361,16 @@ def test_gemini_file_reader_pptx_soffice_fallback(mock_genai_client, monkeypatch
     assert out_pdf.exists()
 
 
+def test_gemini_file_reader_polling_timeout_raises_runtime_error(mock_genai_client, monkeypatch):
+    stuck_file = genai_types.File(name="files/stuck-id", state="PROCESSING")
+    mock_genai_client.files.upload.return_value = stuck_file
+    mock_genai_client.files.get.return_value = stuck_file
+    monkeypatch.setattr("time.sleep", lambda _: None)
+
+    reader = GeminiFileReader(client=mock_genai_client)
+    doc = Document(path=Path("/tmp/stuck.pdf"), file_hash="hash_stuck", doc_type=DocumentType.SLIDES)
+
+    with pytest.raises(RuntimeError, match="timeout elaborazione"):
+        reader.read(doc)
+
+

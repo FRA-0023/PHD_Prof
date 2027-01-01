@@ -117,6 +117,11 @@ class GeminiFileReader(IDocumentReader):
         if uploaded.state is not None and uploaded.state.name == "FAILED":
             raise RuntimeError(f"Gemini: elaborazione fallita per '{str_path}'.")
 
+        if uploaded.state is not None and uploaded.state.name == "PROCESSING":
+            raise RuntimeError(
+                f"Gemini: timeout elaborazione per '{str_path}' dopo {max_poll_attempts} tentativi."
+            )
+
         return uploaded
 
     def _convert_pptx_to_pdf_via_com(self, pptx_path: Path, output_pdf_path: Path) -> bool:

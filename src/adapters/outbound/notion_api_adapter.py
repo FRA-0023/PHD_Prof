@@ -23,6 +23,8 @@ class NotionApiAdapter(INotionClient):
     def __init__(self, token: str):
         self.token = token
         self._title_prop_cache: Dict[str, str] = {}
+        self._session = requests.Session()
+        self._session.headers.update(self._headers())
 
     def _headers(self) -> Dict[str, str]:
         return {
@@ -48,15 +50,10 @@ class NotionApiAdapter(INotionClient):
         timeout = kwargs.pop("timeout", 30)
 
         m = method.upper()
-        fn = requests.get if m == "GET" else (requests.post if m == "POST" else (requests.patch if m == "PATCH" else requests.request))
-
         last_exc = None
         for attempt in range(max_retries):
             try:
-                if fn in (requests.get, requests.post, requests.patch):
-                    r = fn(url, headers=headers, timeout=timeout, **kwargs)
-                else:
-                    r = requests.request(method, url, headers=headers, timeout=timeout, **kwargs)
+                r = self._session.request(m, url, headers=headers, timeout=timeout, **kwargs)
 
                 if r.status_code == 429 or (500 <= r.status_code <= 504):
                     if attempt == max_retries - 1:
@@ -235,7 +232,8 @@ class NotionApiAdapter(INotionClient):
         return r.json()["id"]
 
     def append_blocks(self, page_id: str, blocks: List[Dict[str, Any]]) -> None:
-        for i in range(0, len(blocks), 100):
+        total = len(blocks)
+        for i in range(0, total, 100):
             batch = blocks[i:i + 100]
             r = self._request_with_retry(
                 "PATCH",
@@ -243,7 +241,8 @@ class NotionApiAdapter(INotionClient):
                 json={"children": batch},
             )
             self._recover_broken_image_blocks(page_id, batch, r)
-            time.sleep(SLEEP_NOTION_BATCH)
+            if i + 100 < total:
+                time.sleep(SLEEP_NOTION_BATCH)
 
     def _recover_broken_image_blocks(
         self,
